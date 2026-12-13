@@ -1,9 +1,9 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 
 WORKDIR /app
 
-# System dependencies for Playwright
-RUN apt-get update && apt-get install -y \
+# System dependencies for Playwright / Chromium
+RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     gnupg \
     libnss3 \
@@ -18,19 +18,22 @@ RUN apt-get update && apt-get install -y \
     libxrandr2 \
     libpango-1.0-0 \
     libcairo2 \
+    fonts-unifont \
+    fonts-liberation \
+    fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Install Chromium
+# Install Chromium only (deps already handled above)
 RUN playwright install chromium
-RUN playwright install-deps chromium
 
 COPY . .
 
 ENV HEADLESS=true
 ENV PYTHONUNBUFFERED=1
+ENV TIMEOUT=180000
 
 EXPOSE 8000
 
