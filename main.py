@@ -6,9 +6,8 @@ from typing import Optional, List
 from contextlib import asynccontextmanager
 from urllib.parse import unquote
 
-from fastapi import FastAPI, HTTPException, Depends, Security, Query
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from playwright.async_api import async_playwright, Browser, Page, Playwright
@@ -17,23 +16,12 @@ import httpx
 
 load_dotenv()
 
-API_MASTER_KEY = os.getenv("API_MASTER_KEY", "sk-change-me")
 HEADLESS = os.getenv("HEADLESS", "true").lower() == "true"
 TIMEOUT = int(os.getenv("TIMEOUT", "180000"))
-
-security = HTTPBearer(auto_error=False)
 
 class ImageRequest(BaseModel):
     prompt: str = Field(..., min_length=3, max_length=2000)
     response_format: Optional[str] = "url"
-
-class ImageData(BaseModel):
-    url: Optional[str] = None
-    b64_json: Optional[str] = None
-
-class ImageResponse(BaseModel):
-    created: int
-    data: List[ImageData]
 
 class BrowserManager:
     def __init__(self):
@@ -78,14 +66,7 @@ async def lifespan(app: FastAPI):
     yield
     await browser_manager.stop()
 
-app = FastAPI(title="NoteGPT Image API", version="1.0", lifespan=lifespan)
-
-async def verify_api_key(credentials: HTTPAuthorizationCredentials = Security(security)):
-    if API_MASTER_KEY == "sk-change-me":
-        return True  # agar key set nahi ki to open rakho (testing)
-    if not credentials or credentials.credentials != API_MASTER_KEY:
-        raise HTTPException(status_code=401, detail="Invalid API Key")
-    return True
+app = FastAPI(title="NoteGPT Image API (No Auth)", version="1.0", lifespan=lifespan)
 
 async def generate_image_notegpt(prompt: str) -> str:
     page = await browser_manager.get_page()
@@ -155,8 +136,8 @@ async def generate_image_notegpt(prompt: str) -> str:
 @app.get("/")
 async def root():
     return {
-        "message": "NoteGPT Image API is running",
-        "endpoints": {
+        "message": "NoteGPT Image API is running (No Auth)",
+        "usage": {
             "simple": "/generate?prompt=your prompt here",
             "openai_style": "POST /v1/images/generations"
         }
@@ -166,7 +147,7 @@ async def root():
 async def health():
     return {"status": "ok"}
 
-# ✅ Simple endpoint jo tum chahte ho
+# ✅ Simple GET endpoint (No API Key)
 @app.get("/generate")
 async def generate_simple(
     prompt: str = Query(..., min_length=3, description="Image prompt"),
@@ -191,9 +172,9 @@ async def generate_simple(
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-# OpenAI compatible
+# OpenAI style (No API Key)
 @app.post("/v1/images/generations")
-async def create_image(request: ImageRequest, authorized: bool = Depends(verify_api_key)):
+async def create_image(request: ImageRequest):
     try:
         image_url = await generate_image_notegpt(request.prompt)
         data = []
