@@ -18,6 +18,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxrandr2 \
     libpango-1.0-0 \
     libcairo2 \
+    libcups2 \
+    libxfixes3 \
     fonts-unifont \
     fonts-liberation \
     fonts-noto-color-emoji \
@@ -26,7 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Install Chromium only (deps already handled above)
+# Install Chromium
 RUN playwright install chromium
 
 COPY . .
